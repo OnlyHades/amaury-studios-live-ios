@@ -312,9 +312,6 @@ final class Perekam {
     private let suara: AVAssetWriterInput
     private let antrean = DispatchQueue(label: "perekam")
     private var mulai = false
-    #if DEBUG
-    static var awalUji = 0.0
-    #endif
 
     init?(berkas: URL) {
         guard let p = try? AVAssetWriter(outputURL: berkas, fileType: .mp4) else { return nil }
@@ -336,9 +333,6 @@ final class Perekam {
                 self.penulis.add(self.suara)
                 guard self.penulis.startWriting() else { return }
                 self.penulis.startSession(atSourceTime: CMSampleBufferGetPresentationTimeStamp(sb))
-                #if DEBUG
-                Self.awalUji = CMSampleBufferGetPresentationTimeStamp(sb).seconds
-                #endif
                 self.video = v
                 self.mulai = true
             }

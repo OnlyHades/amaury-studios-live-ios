@@ -129,7 +129,6 @@ final class SiaranTest: XCTestCase {
         }
         XCTAssertTrue(tunggu(5) { selesai })
         let berkas = try XCTUnwrap(hasil)
-        catat("rekaman dimulai pada \(Perekam.awalUji.truncatingRemainder(dividingBy: 1))")
         XCTAssertGreaterThan((try Data(contentsOf: berkas)).count, 20_000)
         if let k = folderKeluar { try FileManager.default.copyItem(at: berkas, to: k.appendingPathComponent("rekaman/di-hp.mp4")) }
     }
