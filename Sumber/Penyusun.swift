@@ -50,7 +50,11 @@ final class Penyusun {
         for l in b.adegan.lapisan where l.tampil {
             if let x = lapisan(l, b) { g = x.composited(over: g) }
         }
-        konteks.render(g.cropped(to: kanvas), to: hasil, bounds: kanvas, colorSpace: nil)
+        // Ditunggu sampai selesai dilukis. Kalau tidak, pengolah video bisa membaca isi lama dari tempat gambar ini.
+        let tempat = CIRenderDestination(pixelBuffer: hasil)
+        tempat.colorSpace = nil
+        guard let tugas = try? konteks.startTask(toRender: g.cropped(to: kanvas), to: tempat),
+              (try? tugas.waitUntilCompleted()) != nil else { return nil }
         return hasil
     }
 

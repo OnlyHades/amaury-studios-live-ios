@@ -107,8 +107,21 @@ final class SiaranTest: XCTestCase {
     func testRekamKeBerkas() throws {
         let m = nyalakan()
         let u = FileManager.default.temporaryDirectory.appendingPathComponent("uji-\(idBaru()).mp4")
+        // Mengukur kapan kedipan kamera sampai di gambar jadi.
+        var terang = false, telat: [Int] = [], lama: [Int] = [], lalu = 0.0
+        m.pratinjau = { pb in
+            let t = CACurrentMediaTime()
+            CVPixelBufferLockBaseAddress(pb, .readOnly)
+            let nyala = CVPixelBufferGetBaseAddress(pb)!.load(as: UInt8.self) > 130
+            CVPixelBufferUnlockBaseAddress(pb, .readOnly)
+            if nyala, !terang { telat.append(Int(t.truncatingRemainder(dividingBy: 1) * 1000)) }
+            terang = nyala
+            lama.append(Int((t - lalu) * 1000))
+            lalu = t
+        }
         XCTAssertTrue(m.mulaiRekam(u))
         tunggu(4)
+        catat("kedipan sampai di gambar jadi setelah \(telat) ms, jarak gambar \(lama.dropFirst().max() ?? 0) ms paling lama")
         var hasil: URL?, selesai = false
         m.hentikanRekam {
             hasil = $0
