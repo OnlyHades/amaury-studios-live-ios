@@ -158,6 +158,8 @@ final class MesinSiaran {
     private func detak() {
         let t = CACurrentMediaTime()
         let bekerja = tersiar || perekam != nil
+        // Suara diambil lebih dulu. Mengolah gambar butuh waktu, dan selama itu suara baru terus masuk.
+        campurSuara(sampai: t, kirim: bekerja)
         if latarBelakang {
             if tersiar, let u = utuhTerakhir, t - kirimDiam >= 1 {
                 kirimDiam = t
@@ -176,7 +178,6 @@ final class MesinSiaran {
                 if bekerja { video.olah(g, waktu: CMTime(seconds: t - umur, preferredTimescale: 90_000)) }
             }
         }
-        campurSuara(sampai: t, kirim: bekerja)
         if t - detikTerakhir >= 1 {
             detikTerakhir = t
             sekaliSedetik()
