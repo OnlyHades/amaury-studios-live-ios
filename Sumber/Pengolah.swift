@@ -283,6 +283,7 @@ final class PencampurSuara {
                 j.kanan.removeFirst(lebih)
                 j.berjalan = true
             }
+            guard j.berjalan else { continue }
             let ada = min(n, j.kiri.count)
             for i in 0..<ada {
                 d[0][i] += j.kiri[i] * j.volume
