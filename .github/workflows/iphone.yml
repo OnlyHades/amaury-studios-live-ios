@@ -1,0 +1,56 @@
+# Membangun dan menguji aplikasi di Mac milik GitHub.
+# Hanya berjalan kalau diminta, karena jatah gratis menit Mac terbatas.
+name: iPhone
+
+on:
+  workflow_dispatch:
+    inputs:
+      ipa:
+        description: Buat juga berkas untuk iPhone asli
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone
+  cancel-in-progress: true
+
+jobs:
+  bangun:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Isi ID platform
+        env:
+          GOOGLE_IOS_ID: ${{ secrets.GOOGLE_IOS_ID }}
+          TWITCH_ID: ${{ secrets.TWITCH_ID }}
+          FACEBOOK_ID: ${{ secrets.FACEBOOK_ID }}
+          FACEBOOK_TOKEN: ${{ secrets.FACEBOOK_TOKEN }}
+          KICK_ID: ${{ secrets.KICK_ID }}
+          KICK_RAHASIA: ${{ secrets.KICK_RAHASIA }}
+        run: |
+          for n in GOOGLE_IOS_ID TWITCH_ID FACEBOOK_ID FACEBOOK_TOKEN KICK_ID KICK_RAHASIA; do
+            printf '%s = %s\n' "$n" "${!n}"
+          done > Akun.xcconfig
+
+      - name: Ambil alat
+        run: bash skrip/alat.sh
+
+      - name: Bangun dan uji
+        run: bash skrip/uji.sh
+
+      - name: Buat berkas untuk iPhone asli
+        if: ${{ inputs.ipa }}
+        run: bash skrip/ipa.sh
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: keluaran
+          path: keluaran
+          retention-days: 5
+          if-no-files-found: ignore

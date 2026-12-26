@@ -1,0 +1,114 @@
+# Susunan proyek. XcodeGen mengubahnya menjadi proyek Xcode, jadi berkas proyeknya tidak perlu disimpan.
+name: AmauryStudiosLive
+
+options:
+  deploymentTarget:
+    iOS: "16.0"
+  developmentLanguage: id
+  createIntermediateGroups: true
+
+configFiles:
+  Debug: Akun.xcconfig
+  Release: Akun.xcconfig
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.2.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+
+targets:
+  AmauryStudiosLive:
+    type: application
+    platform: iOS
+    sources: [Aplikasi, Sumber, Aset.xcassets, PrivacyInfo.xcprivacy]
+    dependencies:
+      - target: SiaranLayar
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.amaurystudios.live
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Hasil/Aplikasi-Info.plist
+      properties:
+        CFBundleDisplayName: Amaury Studio's Live
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [id]
+        UILaunchScreen:
+          UIColorName: Tinta
+        UIUserInterfaceStyle: Dark
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeRight]
+        UIBackgroundModes: [audio]
+        NSCameraUsageDescription: Kamera dipakai untuk siaran langsung dan rekaman Anda.
+        NSMicrophoneUsageDescription: Mikrofon dipakai supaya suara Anda terdengar di siaran dan rekaman.
+        NSPhotoLibraryAddUsageDescription: Rekaman siaran disimpan ke aplikasi Foto.
+        NSLocalNetworkUsageDescription: Dipakai hanya kalau Anda siaran ke server di jaringan Wi-Fi yang sama.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        ITSAppUsesNonExemptEncryption: false
+        GOOGLE_IOS_ID: $(GOOGLE_IOS_ID)
+        TWITCH_ID: $(TWITCH_ID)
+        FACEBOOK_ID: $(FACEBOOK_ID)
+        FACEBOOK_TOKEN: $(FACEBOOK_TOKEN)
+        KICK_ID: $(KICK_ID)
+        KICK_RAHASIA: $(KICK_RAHASIA)
+    entitlements:
+      path: Hasil/Aplikasi.entitlements
+      properties: &izin
+        com.apple.security.application-groups: [group.com.amaurystudios.live]
+        keychain-access-groups: [$(AppIdentifierPrefix)com.amaurystudios.live.bersama]
+
+  # Program terpisah yang dijalankan iOS saat layar HP disiarkan.
+  SiaranLayar:
+    type: app-extension
+    platform: iOS
+    sources: [SiaranLayar, Sumber, PrivacyInfo.xcprivacy]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.amaurystudios.live.siaranlayar
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+    info:
+      path: Hasil/SiaranLayar-Info.plist
+      properties:
+        CFBundleDisplayName: Amaury Studio's Live
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSLocalNetworkUsageDescription: Dipakai hanya kalau Anda siaran ke server di jaringan Wi-Fi yang sama.
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.broadcast-services-upload
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SampleHandler
+          RPBroadcastProcessMode: RPBroadcastProcessModeSampleBuffer
+    entitlements:
+      path: Hasil/SiaranLayar.entitlements
+      properties: *izin
+
+  Uji:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Uji, SiaranLayar]
+    dependencies:
+      - target: AmauryStudiosLive
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.amaurystudios.live.uji
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG UJI
+
+schemes:
+  AmauryStudiosLive:
+    build:
+      targets:
+        AmauryStudiosLive: all
+        Uji: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets: [Uji]
+    archive:
+      config: Release

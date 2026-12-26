@@ -1,0 +1,12 @@
+*.xcodeproj
+Hasil/
+keluaran/
+.DS_Store
+# Kunci dan sertifikat tidak boleh ikut tersimpan.
+*.p8
+*.p12
+*.mobileprovision
+*.pem
+*.key
+*.jks
+*.properties

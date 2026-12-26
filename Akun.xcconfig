@@ -1,0 +1,8 @@
+// ID pendaftaran aplikasi ini di tiap platform. Yang kosong berarti loginnya belum aktif di aplikasi.
+// Di GitHub, isinya diambil dari Settings > Secrets and variables > Actions dengan nama yang sama.
+GOOGLE_IOS_ID =
+TWITCH_ID =
+FACEBOOK_ID =
+FACEBOOK_TOKEN =
+KICK_ID =
+KICK_RAHASIA =
