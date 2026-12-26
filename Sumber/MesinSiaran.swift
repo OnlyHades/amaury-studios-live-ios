@@ -36,6 +36,8 @@ final class MesinSiaran {
     private var detikTerakhir = 0.0
     private var latarBelakang = false
     private var utuhTerakhir: Data?
+    /// Gambar sebelum saat ini tidak dikirim lagi, dan yang pertama dikirim setelahnya harus gambar utuh.
+    private var mulaiLagi: Double?
     private var kirimDiam = 0.0
     /// Rata-rata lama perjalanan gambar dari kamera sampai ke sini. Dikurangkan dari waktunya, supaya pas dengan suara.
     private var umur = 0.0
@@ -144,7 +146,10 @@ final class MesinSiaran {
     func keLatarBelakang(_ ya: Bool) {
         antrean.async {
             self.latarBelakang = ya
-            if !ya { self.video.mintaGambarUtuh() }
+            if !ya {
+                self.mulaiLagi = CACurrentMediaTime() - self.umur
+                self.video.mintaGambarUtuh()
+            }
         }
     }
 
@@ -190,7 +195,8 @@ final class MesinSiaran {
             paketSuara += 1
             // Suara yang ditarik sekarang sebenarnya masuk sepanjang `simpanan` yang lalu.
             let waktu = awal + Double(paketSuara * PengolahSuara.sepaket) / PengolahSuara.laju - PencampurSuara.simpanan
-            guard let pcm = pencampur.tarik(PengolahSuara.sepaket), kirim else { continue }
+            let tertinggal = t - awal - Double(paketSuara * PengolahSuara.sepaket) / PengolahSuara.laju
+            guard let pcm = pencampur.tarik(PengolahSuara.sepaket, tertinggal: tertinggal), kirim else { continue }
             perekam?.tambahSuara(pcm, waktu: CMTime(seconds: waktu, preferredTimescale: 90_000))
             guard tersiar, let suara else { continue }
             for p in suara.olah(pcm) { pemancar.kirimAudio(p.isi, waktu: Int64((waktu + p.geser) * 1000)) }
@@ -201,11 +207,17 @@ final class MesinSiaran {
         perekam?.tambahVideo(sb)
         guard tersiar, !latarBelakang, let isi = sb.isiMampat else { return }
         let utuh = sb.gambarUtuh
+        let waktu = CMSampleBufferGetPresentationTimeStamp(sb).seconds
+        // Pengolah video bisa masih menyimpan beberapa gambar dari sebelum aplikasi ditinggal.
+        if let m = mulaiLagi {
+            guard utuh, waktu >= m - 0.05 else { return }
+            mulaiLagi = nil
+        }
         if utuh {
             utuhTerakhir = isi
             if let a = sb.avcC { pemancar.aturVideo(a) }
         }
-        pemancar.kirimVideo(isi, utuh: utuh, waktu: Int64(CMSampleBufferGetPresentationTimeStamp(sb).seconds * 1000))
+        pemancar.kirimVideo(isi, utuh: utuh, waktu: Int64(waktu * 1000))
     }
 
     private func sekaliSedetik() {

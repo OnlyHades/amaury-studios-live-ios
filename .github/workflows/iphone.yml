@@ -9,6 +9,12 @@ on:
         description: Buat juga berkas untuk iPhone asli
         type: boolean
         default: false
+      iphone:
+        description: Nama iPhone tiruan
+        default: iPhone 17
+      hanya:
+        description: Satu kelompok uji saja, misalnya FotoTest
+        default: ''
 
 permissions:
   contents: read
@@ -41,6 +47,9 @@ jobs:
         run: bash skrip/alat.sh
 
       - name: Bangun dan uji
+        env:
+          IPHONE: ${{ inputs.iphone }}
+          HANYA: ${{ inputs.hanya }}
         run: bash skrip/uji.sh
 
       - name: Buat berkas untuk iPhone asli

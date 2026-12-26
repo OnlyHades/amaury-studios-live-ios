@@ -45,6 +45,8 @@ final class PengolahVideo {
         atur(kVTCompressionPropertyKey_ProfileLevel, kVTProfileLevel_H264_Main_AutoLevel)
         // Gambar tidak boleh saling mendahului, karena siaran langsung mengirimnya sesuai urutan waktu.
         atur(kVTCompressionPropertyKey_AllowFrameReordering, kCFBooleanFalse)
+        // Jangan menahan gambar terlalu lama sebelum dikirim.
+        atur(kVTCompressionPropertyKey_MaxFrameDelayCount, 3 as CFNumber)
         atur(kVTCompressionPropertyKey_MaxKeyFrameInterval, (fps * 2) as CFNumber)
         atur(kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration, 2 as CFNumber)
         atur(kVTCompressionPropertyKey_ExpectedFrameRate, fps as CFNumber)
@@ -263,18 +265,20 @@ final class PencampurSuara {
         terima(s, b)
     }
 
-    func tarik(_ n: Int) -> AVAudioPCMBuffer? {
+    /// `tertinggal` adalah berapa detik yang lalu suara ini seharusnya ditarik. Lebih dari nol kalau HP sempat tersendat.
+    func tarik(_ n: Int, tertinggal: Double = 0) -> AVAudioPCMBuffer? {
         guard let hasil = AVAudioPCMBuffer(pcmFormat: PengolahSuara.format, frameCapacity: AVAudioFrameCount(n)),
               let d = hasil.floatChannelData else { return nil }
         hasil.frameLength = AVAudioFrameCount(n)
         for c in 0..<2 { d[c].update(repeating: 0, count: n) }
         kunci.lock()
         defer { kunci.unlock() }
+        let pas = Int(PengolahSuara.laju * (Self.simpanan + tertinggal))
         for j in jalur {
-            if !j.berjalan {
-                let lebih = j.kiri.count - Int(PengolahSuara.laju * Self.simpanan)
-                guard lebih >= 0 else { continue }
-                // Mulai tepat dari `simpanan` yang lalu, karena waktu suara dihitung dari situ.
+            let lebih = j.kiri.count - pas
+            // Mulai tepat dari `simpanan` yang lalu, karena waktu suara dihitung dari situ.
+            // Diluruskan lagi kalau jam sumbernya lama-lama lebih cepat dari jam HP.
+            if j.berjalan ? lebih > Int(PengolahSuara.laju * 0.15) : lebih >= 0 {
                 j.kiri.removeFirst(lebih)
                 j.kanan.removeFirst(lebih)
                 j.berjalan = true

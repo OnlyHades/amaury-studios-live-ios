@@ -1,5 +1,7 @@
 #!/bin/bash
 # Membangun aplikasi, lalu mengujinya di iPhone tiruan dengan server siaran sungguhan di Mac ini.
+# IPHONE = nama iPhone tiruan. HANYA = satu kelompok uji saja, misalnya FotoTest.
+IPHONE=${IPHONE:-iPhone 17}
 set -uo pipefail
 AKAR=$(pwd)
 K="$AKAR/keluaran"
@@ -9,11 +11,13 @@ sebentar() { printf '\n== %s (%ss)\n' "$1" "$SECONDS"; }
 Hasil/alat/xcodegen/bin/xcodegen generate --quiet || exit 1
 
 sebentar "Pilih iPhone tiruan"
-UDID=$(xcrun simctl list devices available -j | python3 -c '
-import json, sys
+UDID=$(xcrun simctl list devices available -j | IPHONE="$IPHONE" python3 -c '
+import json, os, sys
 semua = json.load(sys.stdin)["devices"]
-pilihan = [(k, d["udid"]) for k, v in semua.items() if "iOS" in k for d in v if d["name"] == "iPhone 17"]
-print(max(pilihan)[1])')
+pilihan = [(k, d["udid"]) for k, v in semua.items() if "iOS" in k for d in v if d["name"] == os.environ["IPHONE"]]
+print(max(pilihan)[1] if pilihan else "")')
+if [ -z "$UDID" ]; then UDID=$(xcrun simctl create "$IPHONE" "$IPHONE"); fi
+echo "$IPHONE $UDID"
 xcrun simctl boot "$UDID" &
 
 sebentar "Bangun"
@@ -85,10 +89,10 @@ PEMOTRET=$!
 
 sebentar "Uji"
 TEST_RUNNER_KELUAR="$K" xcodebuild test-without-building -scheme AmauryStudiosLive -destination "id=$UDID" -derivedDataPath Hasil/xcode \
-  -parallel-testing-enabled NO -resultBundlePath "Hasil/uji.xcresult" > "$K/catatan/uji.txt" 2>&1
+  -parallel-testing-enabled NO ${HANYA:+-only-testing:Uji/$HANYA} -resultBundlePath "Hasil/uji.xcresult" > "$K/catatan/uji.txt" 2>&1
 HASIL=$?
 kill $PEMOTRET
-grep -E "Test Case .*(passed|failed)|error:|\[catat\]|Executed|Restarting|crash" "$K/catatan/uji.txt" | head -120
+grep -E "Test Case .*(passed|failed)|error:|\[catat\]|Executed|Restarting|crash" "$K/catatan/uji.txt" | grep -v boringssl | head -120
 if [ $HASIL -ne 0 ]; then
   find "$HOME/Library/Logs/DiagnosticReports" -name '*.ips' -newer Hasil/alat/mediamtx.tar.gz -exec cp {} "$K/catatan/" \; 2> /dev/null
 fi

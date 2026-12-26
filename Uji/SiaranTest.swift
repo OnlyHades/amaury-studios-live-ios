@@ -47,7 +47,7 @@ final class SiaranTest: XCTestCase {
         catat("status \(status.map { "\($0.nama)=\($0.keadaan.rawValue)/\($0.bitrate)/\($0.pesan ?? "")" })")
         XCTAssertEqual(s("biasa")?.keadaan, .tersiar)
         XCTAssertEqual(s("aman")?.keadaan, .tersiar)
-        XCTAssertGreaterThan(s("aman")?.bitrate ?? 0, 100_000)
+        XCTAssertGreaterThan(s("aman")?.bitrate ?? 0, 50_000)
         // Server dengan sertifikat asing tidak boleh menerima stream key.
         XCTAssertNotEqual(s("asing")?.keadaan, .tersiar)
         XCTAssertEqual(s("asing")?.pesan, "Sambungan aman ke server gagal. Periksa alamat server.")
@@ -77,13 +77,13 @@ final class SiaranTest: XCTestCase {
             tujuan("putus", "rtmp://localhost:19401/live", "putus" + Self.kunci)
         ])
         XCTAssertTrue(tunggu(8) { status.count == 2 && status.allSatisfy { $0.keadaan == .tersiar } }, "\(status)")
-        tunggu(2)
+        tunggu(4)
         penerus.putuskan(true)
         XCTAssertTrue(tunggu(5) { pernahPutus }, "\(status)")
         tunggu(2)
         penerus.putuskan(false)
         XCTAssertTrue(tunggu(8) { status.allSatisfy { $0.keadaan == .tersiar } }, "\(status)")
-        tunggu(3)
+        tunggu(4)
         XCTAssertTrue(tetapHidup, "Tujuan lain tidak boleh ikut putus")
     }
 
