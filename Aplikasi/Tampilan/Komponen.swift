@@ -307,7 +307,8 @@ struct BarisLipat: Layout {
         var titik: [CGPoint] = []
         for v in isi {
             let u = v.sizeThatFits(ProposedViewSize(width: lebar, height: nil))
-            if x > 0, x + u.width > lebar {
+            // Kelonggaran kecil untuk pembulatan, supaya hasil ukur dan hasil pasang selalu sama.
+            if x > 0, x + u.width > lebar + 1 {
                 x = 0
                 y += tinggi + jarak
                 tinggi = 0

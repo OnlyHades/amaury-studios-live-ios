@@ -271,8 +271,14 @@ final class PencampurSuara {
         kunci.lock()
         defer { kunci.unlock() }
         for j in jalur {
-            if !j.berjalan { j.berjalan = j.kiri.count >= Int(PengolahSuara.laju * Self.simpanan) }
-            guard j.berjalan else { continue }
+            if !j.berjalan {
+                let lebih = j.kiri.count - Int(PengolahSuara.laju * Self.simpanan)
+                guard lebih >= 0 else { continue }
+                // Mulai tepat dari `simpanan` yang lalu, karena waktu suara dihitung dari situ.
+                j.kiri.removeFirst(lebih)
+                j.kanan.removeFirst(lebih)
+                j.berjalan = true
+            }
             let ada = min(n, j.kiri.count)
             for i in 0..<ada {
                 d[0][i] += j.kiri[i] * j.volume

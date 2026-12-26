@@ -6,8 +6,8 @@ import UIKit
 ///
 /// Keduanya dipisah, karena iOS mematikan kamera saat aplikasi ditinggal, sedangkan mikrofon boleh tetap jalan.
 final class Kamera: NSObject {
-    /// Dipanggil di antrean kamera. nil berarti kameranya sedang tidak ada.
-    var gambar: ((CVPixelBuffer?) -> Void)?
+    /// Gambar dan saat ditangkapnya. Dipanggil di antrean kamera. nil berarti kameranya sedang tidak ada.
+    var gambar: ((CVPixelBuffer?, Double?) -> Void)?
     var suara: ((CMSampleBuffer) -> Void)?
     /// Dipanggil di thread utama.
     var masalah: ((String) -> Void)?
@@ -45,11 +45,11 @@ final class Kamera: NSObject {
         tiruan?.berhenti()
         tiruan = nil
         if sesiGambar.isRunning { sesiGambar.stopRunning() }
-        gambar?(nil)
+        gambar?(nil, nil)
         guard let sisi else { return }
         guard let alat = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: sisi) else {
             #if targetEnvironment(simulator)
-            tiruan = KameraTiruan(lebar: s.lebar, tinggi: s.tinggi, depan: sisi == .front) { [weak self] in self?.gambar?($0) }
+            tiruan = KameraTiruan(lebar: s.lebar, tinggi: s.tinggi, depan: sisi == .front) { [weak self] in self?.gambar?($0, CACurrentMediaTime()) }
             #else
             kabari("Kamera tidak bisa dibuka.")
             #endif
@@ -129,7 +129,7 @@ extension Kamera: AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureAudioDa
         if output === keluaranSuara {
             suara?(sampleBuffer)
         } else if let g = CMSampleBufferGetImageBuffer(sampleBuffer) {
-            gambar?(g)
+            gambar?(g, CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds)
         }
     }
 }

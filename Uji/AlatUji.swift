@@ -168,7 +168,7 @@ final class PenandaWaktu {
 
     static func menyala(_ t: Double) -> Bool { t.truncatingRemainder(dividingBy: 1) < 0.1 }
 
-    init(lebar: Int, tinggi: Int, gambar: @escaping (CVPixelBuffer) -> Void, suara: @escaping (AVAudioPCMBuffer) -> Void) {
+    init(lebar: Int, tinggi: Int, gambar: @escaping (CVPixelBuffer, Double) -> Void, suara: @escaping (AVAudioPCMBuffer) -> Void) {
         let j = DispatchSource.makeTimerSource(flags: .strict, queue: DispatchQueue(label: "penanda", qos: .userInteractive))
         jam = j
         j.schedule(deadline: .now(), repeating: 1.0 / 60, leeway: .milliseconds(1))
@@ -178,7 +178,7 @@ final class PenandaWaktu {
             guard let self else { return }
             let t = CACurrentMediaTime()
             self.nomor += 1
-            if self.nomor % 2 == 0, let g = Self.lukis(lebar, tinggi, terang: Self.menyala(t), langkah: self.nomor) { gambar(g) }
+            if self.nomor % 2 == 0, let g = Self.lukis(lebar, tinggi, terang: Self.menyala(t), langkah: self.nomor) { gambar(g, t) }
             let n = Int((t - self.terakhir) * laju)
             guard n > 0, let b = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(n)) else { return }
             b.frameLength = AVAudioFrameCount(n)

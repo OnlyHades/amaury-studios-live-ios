@@ -171,7 +171,7 @@ struct LembarMasuk: View {
                 Tombol("Coba lagi", tekan: mulai)
                 Tombol("Pakai stream key", .biasa) { studio.ganti(.ubahTujuan(lama, jenis, pakaiKunci: true)) }
             } else if let k = kendali.kode {
-                Keterangan("Setujui di halaman \(jenis.label). Pastikan kodenya sama dengan ini:")
+                // Kodenya paling atas, supaya tetap terlihat di atas halaman login yang terbuka sebagian.
                 Text(k)
                     .font(.system(.largeTitle, design: .monospaced).weight(.bold))
                     .foregroundColor(Warna.kuning)
@@ -180,7 +180,7 @@ struct LembarMasuk: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 18)
                     .background(Warna.panelTerang, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                Keterangan("Halamannya tertutup sendiri setelah disetujui.")
+                Keterangan("Pastikan kode di halaman \(jenis.label) sama dengan ini, lalu setujui. Halamannya tertutup sendiri setelah itu.")
                 bukaLagi
             } else if kendali.alamat != nil {
                 Keterangan("Setujui di halaman \(jenis.label). Halamannya tertutup sendiri setelah itu.")
@@ -189,7 +189,11 @@ struct LembarMasuk: View {
                 Keterangan("Membuka halaman login \(jenis.label).")
             }
         }
-        .sheet(item: $kendali.halaman) { h in Peramban(alamat: h.alamat).ignoresSafeArea() }
+        .sheet(item: $kendali.halaman) { h in
+            Peramban(alamat: h.alamat)
+                .ignoresSafeArea()
+                .presentationDetents(kendali.kode == nil ? [.large] : [.fraction(0.62), .large])
+        }
         .onAppear(perform: mulai)
         .onDisappear { kendali.berhenti() }
     }

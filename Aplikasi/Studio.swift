@@ -105,7 +105,7 @@ final class Studio: ObservableObject {
             if self.siaran, self.target != target { self.target = target }
             self.puncak = self.siaran || self.rekam ? puncak : 0
         }
-        kamera.gambar = { [weak m] in m?.terimaKamera($0) }
+        kamera.gambar = { [weak m] in m?.terimaKamera($0, waktu: $1) }
         kamera.suara = { [weak m] in m?.pencampur.terima(.mik, $0) }
         aturVolume()
         gambarTerpasang = [:]

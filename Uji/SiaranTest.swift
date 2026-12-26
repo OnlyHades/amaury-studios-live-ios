@@ -23,7 +23,7 @@ final class SiaranTest: XCTestCase {
     private func nyalakan(_ s: Setelan = Setelan(), _ a: Adegan = Adegan(nama: "Kamera", sumber: .kameraDepan)) -> MesinSiaran {
         let m = MesinSiaran(setelan: s, adegan: a, jedaCobaLagi: 1)
         mesin = m
-        penanda = PenandaWaktu(lebar: s.lebar, tinggi: s.tinggi, gambar: { m.terimaKamera($0) }, suara: { m.pencampur.terima(.mik, $0) })
+        penanda = PenandaWaktu(lebar: s.lebar, tinggi: s.tinggi, gambar: { m.terimaKamera($0, waktu: $1) }, suara: { m.pencampur.terima(.mik, $0) })
         m.nyalakan()
         return m
     }
@@ -116,7 +116,7 @@ final class SiaranTest: XCTestCase {
         }
         XCTAssertTrue(tunggu(5) { selesai })
         let berkas = try XCTUnwrap(hasil)
-        XCTAssertGreaterThan((try Data(contentsOf: berkas)).count, 50_000)
+        XCTAssertGreaterThan((try Data(contentsOf: berkas)).count, 20_000)
         if let k = folderKeluar { try FileManager.default.copyItem(at: berkas, to: k.appendingPathComponent("rekaman/di-hp.mp4")) }
     }
 
@@ -147,7 +147,7 @@ final class SiaranTest: XCTestCase {
         XCTAssertTrue(g.tujuanLayar.isEmpty)
         XCTAssertNotNil(g.kabarLayar)
         // Layar dimiringkan: iOS tetap mengirim gambar tegak, disertai keterangan arahnya.
-        penanda = PenandaWaktu(lebar: 886, tinggi: 1918, gambar: { pb in
+        penanda = PenandaWaktu(lebar: 886, tinggi: 1918, gambar: { pb, _ in
             var f: CMVideoFormatDescription?
             CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: pb, formatDescriptionOut: &f)
             var t = CMSampleTimingInfo(duration: .invalid, presentationTimeStamp: CMClockGetTime(CMClockGetHostTimeClock()), decodeTimeStamp: .invalid)

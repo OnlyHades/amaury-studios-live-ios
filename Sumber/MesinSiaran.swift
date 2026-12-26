@@ -23,6 +23,8 @@ final class MesinSiaran {
 
     private let kunci = NSLock()
     private var bahan: Penyusun.Bahan
+    /// Saat gambar terbaru ditangkap, menurut jam HP.
+    private var waktuTangkap: Double?
 
     // Semua di bawah ini hanya disentuh di `antrean`.
     private var irama: DispatchSourceTimer?
@@ -35,6 +37,8 @@ final class MesinSiaran {
     private var latarBelakang = false
     private var utuhTerakhir: Data?
     private var kirimDiam = 0.0
+    /// Rata-rata lama perjalanan gambar dari kamera sampai ke sini. Dikurangkan dari waktunya, supaya pas dengan suara.
+    private var umur = 0.0
 
     init(setelan: Setelan, adegan: Adegan, jedaCobaLagi: Double = 3) {
         self.setelan = setelan
@@ -82,13 +86,20 @@ final class MesinSiaran {
     }
 
     func pakai(_ a: Adegan) { ubahBahan { $0.adegan = a } }
-    func terimaKamera(_ g: CVPixelBuffer?) { ubahBahan { $0.kamera = g } }
+    func terimaKamera(_ g: CVPixelBuffer?, waktu: Double? = nil) {
+        ubahBahan {
+            $0.kamera = g
+            waktuTangkap = waktu
+        }
+    }
+
     func pasang(_ g: CIImage?, untuk nama: String) { ubahBahan { $0.gambar[nama] = g } }
 
-    func terimaLayar(_ g: CVPixelBuffer, arah: CGImagePropertyOrientation) {
+    func terimaLayar(_ g: CVPixelBuffer, arah: CGImagePropertyOrientation, waktu: Double) {
         ubahBahan {
             $0.layar = g
             $0.arahLayar = arah
+            waktuTangkap = waktu
         }
     }
 
@@ -145,16 +156,19 @@ final class MesinSiaran {
         if latarBelakang {
             if tersiar, let u = utuhTerakhir, t - kirimDiam >= 1 {
                 kirimDiam = t
-                pemancar.kirimVideo(u, utuh: true, waktu: Int64(t * 1000))
+                pemancar.kirimVideo(u, utuh: true, waktu: Int64((t - umur) * 1000))
             }
         } else {
             kunci.lock()
             let b = bahan
+            let tangkap = waktuTangkap
             kunci.unlock()
+            // Berubahnya pelan, supaya jarak antargambar tetap rata. Gambar yang sudah lama diam tidak dihitung.
+            if let w = tangkap, t >= w, t - w < 0.25 { umur += (t - w - umur) * 0.05 }
             autoreleasepool {
                 guard let g = penyusun.susun(b) else { return }
                 pratinjau?(g)
-                if bekerja { video.olah(g, waktu: CMTime(seconds: t, preferredTimescale: 90_000)) }
+                if bekerja { video.olah(g, waktu: CMTime(seconds: t - umur, preferredTimescale: 90_000)) }
             }
         }
         campurSuara(sampai: t, kirim: bekerja)
@@ -173,9 +187,9 @@ final class MesinSiaran {
         }
         guard let awal = awalSuara else { return }
         while Double((paketSuara + 1) * PengolahSuara.sepaket) / PengolahSuara.laju <= t - awal {
+            paketSuara += 1
             // Suara yang ditarik sekarang sebenarnya masuk sepanjang `simpanan` yang lalu.
             let waktu = awal + Double(paketSuara * PengolahSuara.sepaket) / PengolahSuara.laju - PencampurSuara.simpanan
-            paketSuara += 1
             guard let pcm = pencampur.tarik(PengolahSuara.sepaket), kirim else { continue }
             perekam?.tambahSuara(pcm, waktu: CMTime(seconds: waktu, preferredTimescale: 90_000))
             guard tersiar, let suara else { continue }

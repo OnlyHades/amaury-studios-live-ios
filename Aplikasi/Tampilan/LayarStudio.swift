@@ -151,7 +151,7 @@ private struct BarisTujuan: View {
                     let aktif = studio.tujuan.filter(\.aktif)
                     ForEach(aktif) { t in
                         let siap = t.belumSiap == nil
-                        Button { studio.buka(.ubah(t)) } label: { Pil(teks: t.nama + (siap ? "" : "  perlu key"), titik: siap ? Warna.hijau : Warna.kuning) }
+                        Button { studio.buka(.ubah(t)) } label: { Pil(teks: t.nama + (siap ? "" : t.akun == nil ? "  perlu key" : "  masuk lagi"), titik: siap ? Warna.hijau : Warna.kuning) }
                     }
                     Button { studio.buka(.tujuan) } label: { Pil(teks: aktif.isEmpty ? "Pilih tujuan siaran" : "Tujuan", ikon: "plus") }
                 }
@@ -262,7 +262,8 @@ private struct IsiLembar: View {
             case nil: Warna.panel.ignoresSafeArea()
             }
         }
-        .id(studio.tumpukan.isEmpty ? kedalaman : studio.tumpukan.count)
+        // Setiap lembar punya nomor sendiri, supaya isian lembar sebelumnya tidak terbawa.
+        .id("\(studio.tumpukan.isEmpty ? kedalaman : studio.tumpukan.count) \(String(describing: l))")
         .presentationDetents(l?.pendek == true ? [.medium, .large] : [.large])
         .presentationDragIndicator(.visible)
         .onAppear { terakhir = studio.tumpukan.last }

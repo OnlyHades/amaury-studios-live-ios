@@ -79,7 +79,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             guard let g = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
             let arah = (CMGetAttachment(sampleBuffer, key: RPVideoSampleOrientationKey as CFString, attachmentModeOut: nil) as? NSNumber)
                 .flatMap { CGImagePropertyOrientation(rawValue: $0.uint32Value) } ?? .up
-            mesin?.terimaLayar(g, arah: arah)
+            mesin?.terimaLayar(g, arah: arah, waktu: CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds)
         case .audioApp: mesin?.pencampur.terima(.dalam, sampleBuffer)
         case .audioMic: mesin?.pencampur.terima(.mik, sampleBuffer)
         @unknown default: break
