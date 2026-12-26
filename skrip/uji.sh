@@ -89,7 +89,7 @@ PEMOTRET=$!
 
 sebentar "Uji"
 TEST_RUNNER_KELUAR="$K" xcodebuild test-without-building -scheme AmauryStudiosLive -destination "id=$UDID" -derivedDataPath Hasil/xcode \
-  -parallel-testing-enabled NO ${HANYA:+-only-testing:Uji/$HANYA} -resultBundlePath "Hasil/uji.xcresult" > "$K/catatan/uji.txt" 2>&1
+  -parallel-testing-enabled NO $(for h in ${HANYA:-}; do echo "-only-testing:Uji/$h"; done) -resultBundlePath "Hasil/uji.xcresult" > "$K/catatan/uji.txt" 2>&1
 HASIL=$?
 kill $PEMOTRET
 grep -E "Test Case .*(passed|failed)|error:|\[catat\]|Executed|Restarting|crash" "$K/catatan/uji.txt" | grep -v boringssl | head -120

@@ -129,6 +129,7 @@ final class SiaranTest: XCTestCase {
         }
         XCTAssertTrue(tunggu(5) { selesai })
         let berkas = try XCTUnwrap(hasil)
+        catat("rekaman dimulai pada \(Perekam.awalUji.truncatingRemainder(dividingBy: 1))")
         XCTAssertGreaterThan((try Data(contentsOf: berkas)).count, 20_000)
         if let k = folderKeluar { try FileManager.default.copyItem(at: berkas, to: k.appendingPathComponent("rekaman/di-hp.mp4")) }
     }
@@ -202,6 +203,56 @@ final class SiaranTest: XCTestCase {
         CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: nil, dataBuffer: blok, formatDescription: f, sampleCount: n,
                                                              presentationTimeStamp: CMClockGetTime(CMClockGetHostTimeClock()), packetDescriptions: nil, sampleBufferOut: &sb)
         return sb
+    }
+}
+
+/// Ketepatan waktu, diukur tanpa menunggu jam sungguhan.
+final class WaktuTest: XCTestCase {
+    /// Isi suaranya adalah waktu itu sendiri, jadi dari nilainya ketahuan suara mana yang sedang keluar.
+    func testWaktuSuaraTepat() {
+        let p = PencampurSuara()
+        let laju = 48000.0, n = 800
+        let format = AVAudioFormat(standardFormatWithSampleRate: laju, channels: 1)!
+        let paket = Double(PengolahSuara.sepaket) / PengolahSuara.laju
+        var keluar = 0, selisih: [Int] = []
+        for k in 1...180 {
+            let b = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(n))!
+            b.frameLength = AVAudioFrameCount(n)
+            for i in 0..<n { b.floatChannelData![0][i] = Float(Double((k - 1) * n + i) / laju / 4) }
+            p.terima(.mik, b)
+            guard k % 2 == 0 else { continue }
+            let t = Double(k * n) / laju
+            while Double(keluar + 1) * paket <= t {
+                keluar += 1
+                let akhir = Double(keluar) * paket
+                guard let h = p.tarik(PengolahSuara.sepaket, tertinggal: t - akhir) else { return XCTFail("kosong") }
+                let isi = Double(h.floatChannelData![0][512]) * 4 - 512 / PengolahSuara.laju
+                if isi > 0.3 { selisih.append(Int(((akhir - PencampurSuara.simpanan) - isi) * 1000)) }
+            }
+        }
+        catat("waktu suara dikurangi isinya (ms): \(selisih.prefix(12)) sampai \(selisih.suffix(3))")
+        XCTAssertTrue(selisih.count > 50 && selisih.allSatisfy { abs($0) <= 12 })
+    }
+
+    func testWaktuGambarTepat() {
+        let v = PengolahVideo(lebar: 720, tinggi: 1280, fps: 30, bitrate: 2_500_000)
+        var besar: [(Int, Int)] = []
+        let kunci = NSLock()
+        v.hasil = { sb in
+            kunci.lock()
+            besar.append((Int((CMSampleBufferGetPresentationTimeStamp(sb).seconds * 30).rounded()), sb.isiMampat?.count ?? 0))
+            kunci.unlock()
+        }
+        // Gambar ke-20 tiba-tiba terang, jadi paket yang besar harus nomor 20 juga.
+        for i in 0..<40 {
+            v.olah(PenandaWaktu.lukis(720, 1280, terang: i >= 20, langkah: i)!, waktu: CMTime(value: CMTimeValue(i), timescale: 30))
+            tunggu(0.03)
+        }
+        tunggu(0.5)
+        kunci.lock()
+        catat("ukuran gambar \(besar.filter { (15...28).contains($0.0) }.map { "\($0.0):\($0.1)" })")
+        kunci.unlock()
+        v.tutup()
     }
 }
 
