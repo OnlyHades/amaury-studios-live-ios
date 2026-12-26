@@ -3,6 +3,8 @@ import XCTest
 
 typealias Kamus = [String: Any]
 
+func jawaban(_ kode: Int, _ isi: Kamus = [:]) -> (Int, Any) { (kode, isi) }
+
 /// Layar tiruan: "pengguna" langsung menyetujui.
 @MainActor
 final class LayarTiruan: LayarLogin {
@@ -66,25 +68,25 @@ final class LoginTest: XCTestCase {
             let f = p.formulir
             switch p.jalur {
             case "/oauth2/device":
-                guard f["client_id"] == "klien", f["scopes"] == "channel:read:stream_key" else { return (400, Kamus()) }
-                return (200, ["device_code": "perangkat", "user_code": "ABCDEFGH", "interval": 1, "expires_in": 20,
+                guard f["client_id"] == "klien", f["scopes"] == "channel:read:stream_key" else { return jawaban(400) }
+                return jawaban(200, ["device_code": "perangkat", "user_code": "ABCDEFGH", "interval": 1, "expires_in": 20,
                               "verification_uri": "https://www.twitch.tv/activate?public=true&device-code=ABCDEFGH"] as Kamus)
             case "/oauth2/token" where f["grant_type"] == "refresh_token":
-                guard !dicabut, f["refresh_token"] == "segar-\(nomor)" else { return (400, ["message": "Invalid refresh token"]) }
+                guard !dicabut, f["refresh_token"] == "segar-\(nomor)" else { return jawaban(400, ["message": "Invalid refresh token"]) }
                 nomor += 1
                 habis = false
-                return (200, token())
+                return jawaban(200, token())
             case "/oauth2/token":
                 menunggu -= 1
                 // Pertanyaan pertama dijawab "server bermasalah", dan login tetap harus berlanjut.
-                if menunggu == 2 { return (503, Kamus()) }
-                return menunggu > 0 ? (400, ["message": "authorization_pending"]) : (200, token())
-            case "/oauth2/revoke": return (200, Kamus())
+                if menunggu == 2 { return jawaban(503) }
+                return menunggu > 0 ? jawaban(400, ["message": "authorization_pending"]) : jawaban(200, token())
+            case "/oauth2/revoke": return jawaban(200)
             default:
-                guard p.token == "akses-\(nomor)", !dicabut, !habis, p.kepala["client-id"] == "klien" else { return (401, Kamus()) }
-                if p.jalur == "/helix/users" { return (200, ["data": [["id": "77", "login": "adit", "display_name": "Adit"]]]) }
-                guard p.jalur == "/helix/streams/key", p.isian["broadcaster_id"] == "77" else { return (404, Kamus()) }
-                return bolehSiaran ? (200, ["data": [["stream_key": "live_123"]]]) : (403, Kamus())
+                guard p.token == "akses-\(nomor)", !dicabut, !habis, p.kepala["client-id"] == "klien" else { return jawaban(401) }
+                if p.jalur == "/helix/users" { return jawaban(200, ["data": [["id": "77", "login": "adit", "display_name": "Adit"]]]) }
+                guard p.jalur == "/helix/streams/key", p.isian["broadcaster_id"] == "77" else { return jawaban(404) }
+                return bolehSiaran ? jawaban(200, ["data": [["stream_key": "live_123"]]]) : jawaban(403)
             }
         }
         let l = LayananTwitch(idKlien: "klien", pintu: server.alamat + "/oauth2", api: server.alamat + "/helix")
@@ -135,22 +137,22 @@ final class LoginTest: XCTestCase {
             let f = p.formulir, id = p.isian["id"] ?? ""
             let jalur = p.jalur.replacingOccurrences(of: "/yt/", with: "")
             if p.jalur == "/g/token" {
-                guard f["client_id"] == "123-abc.apps.googleusercontent.com", f["client_secret"] == nil else { return (401, ["error": "invalid_client"]) }
+                guard f["client_id"] == "123-abc.apps.googleusercontent.com", f["client_secret"] == nil else { return jawaban(401, ["error": "invalid_client"]) }
                 if f["grant_type"] == "refresh_token" {
-                    guard f["refresh_token"] == "segar" else { return (400, ["error": "invalid_grant"]) }
+                    guard f["refresh_token"] == "segar" else { return jawaban(400, ["error": "invalid_grant"]) }
                     nomor += 1
-                    return (200, ["access_token": "google-\(nomor)", "expires_in": 3599])
+                    return jawaban(200, ["access_token": "google-\(nomor)", "expires_in": 3599])
                 }
                 guard f["code"] == "kode-google", Pengaman.sidik(f["code_verifier"] ?? "") == tantangan,
-                      f["redirect_uri"] == "com.googleusercontent.apps.123-abc:/oauth2redirect" else { return (400, ["error": "invalid_grant"]) }
-                return (200, ["access_token": "google-\(nomor)", "refresh_token": "segar",
+                      f["redirect_uri"] == "com.googleusercontent.apps.123-abc:/oauth2redirect" else { return jawaban(400, ["error": "invalid_grant"]) }
+                return jawaban(200, ["access_token": "google-\(nomor)", "refresh_token": "segar",
                               "scope": izinDicentang ? "openid https://www.googleapis.com/auth/youtube" : "openid"])
             }
-            if p.jalur == "/g/revoke" { return (200, Kamus()) }
+            if p.jalur == "/g/revoke" { return jawaban(200) }
             if p.token != "google-\(nomor)" { return salah(401, "authError") }
             if let t = tolak, t.0 == "\(p.cara) \(jalur)" { return salah(403, t.1) }
             switch "\(p.cara) \(jalur)" {
-            case "GET channels": return (200, ["items": [["id": "UC1", "snippet": ["title": "Kanal Adit"]] as Kamus]])
+            case "GET channels": return jawaban(200, ["items": [["id": "UC1", "snippet": ["title": "Kanal Adit"]] as Kamus]])
             case "POST liveBroadcasts":
                 guard let mulai = ISO8601DateFormatter().date(from: p.json["snippet"]["scheduledStartTime"].teks), mulai > Date() else {
                     return salah(400, "invalidScheduledStartTime")
@@ -158,26 +160,26 @@ final class LoginTest: XCTestCase {
                 kiriman = p.json
                 dibuat += 1
                 status["siaran-\(dibuat)"] = "created"
-                return (200, ["id": "siaran-\(dibuat)"])
-            case "GET liveBroadcasts": return (200, ["items": status[id].map { [["id": id, "status": ["lifeCycleStatus": $0]] as Kamus] } ?? []])
-            case "DELETE liveBroadcasts": return status.removeValue(forKey: id) != nil ? (204, Kamus()) : salah(404, "liveBroadcastNotFound")
+                return jawaban(200, ["id": "siaran-\(dibuat)"])
+            case "GET liveBroadcasts": return jawaban(200, ["items": status[id].map { [["id": id, "status": ["lifeCycleStatus": $0]] as Kamus] } ?? [Kamus]()])
+            case "DELETE liveBroadcasts": return status.removeValue(forKey: id) != nil ? jawaban(204) : salah(404, "liveBroadcastNotFound")
             case "POST liveBroadcasts/bind":
                 terhubung[id] = p.isian["streamId"]
                 status[id] = "ready"
-                return (200, ["id": id])
+                return jawaban(200, ["id": id])
             case "POST liveBroadcasts/transition":
                 guard status[id] == "live" else { return salah(403, "invalidTransition") }
                 status[id] = "complete"
-                return (200, ["id": id])
-            case "GET liveStreams": return (200, ["items": jalurVideo])
+                return jawaban(200, ["id": id])
+            case "GET liveStreams": return jawaban(200, ["items": jalurVideo])
             case "POST liveStreams":
                 guard p.json["cdn"]["resolution"].teks == "variable" else { return salah(400, "invalidResolution") }
                 let j: Kamus = ["id": "jalur-1", "snippet": ["title": p.json["snippet"]["title"].teks], "cdn": ["ingestionInfo": [
                     "streamName": "yt-key", "ingestionAddress": "rtmp://a.rtmp.youtube.com/live2", "rtmpsIngestionAddress": "rtmps://a.rtmps.youtube.com/live2"
                 ]]]
                 jalurVideo.append(j)
-                return (200, j)
-            default: return (404, Kamus())
+                return jawaban(200, j)
+            default: return jawaban(404)
             }
         }
         let l = LayananYoutube(idKlien: "123-abc.apps.googleusercontent.com", pintu: server.alamat + "/g", api: server.alamat + "/yt")
@@ -235,25 +237,25 @@ final class LoginTest: XCTestCase {
         server.jawab = { p in
             let jalur = p.jalur.replacingOccurrences(of: "/fb/", with: ""), f = p.formulir
             if jalur == "device/login" {
-                guard f["access_token"] == "111|klien", f["scope"] == "public_profile,publish_video" else { return (400, Kamus()) }
-                return (200, ["code": "panjang", "user_code": "A1NWZ9", "expires_in": 20, "interval": 1] as Kamus)
+                guard f["access_token"] == "111|klien", f["scope"] == "public_profile,publish_video" else { return jawaban(400) }
+                return jawaban(200, ["code": "panjang", "user_code": "A1NWZ9", "expires_in": 20, "interval": 1] as Kamus)
             }
             if jalur == "device/login_status" {
                 menunggu -= 1
-                if menunggu > 0 { return (400, ["error": ["code": 31, "error_subcode": menunggu == 2 ? 1_349_174 : 1_349_172]]) }
-                return (200, ["access_token": "akses-fb"])
+                if menunggu > 0 { return jawaban(400, ["error": ["code": 31, "error_subcode": menunggu == 2 ? 1_349_174 : 1_349_172]]) }
+                return jawaban(200, ["access_token": "akses-fb"])
             }
-            guard p.token == "akses-fb" else { return (400, ["error": ["code": 190]]) }
-            if jalur == "me" { return (200, ["id": "9", "name": "Adit Nugraha"]) }
+            guard p.token == "akses-fb" else { return jawaban(400, ["error": ["code": 190]]) }
+            if jalur == "me" { return jawaban(200, ["id": "9", "name": "Adit Nugraha"]) }
             if jalur == "me/live_videos" {
-                if let tolak { return (400, ["error": tolak]) }
+                if let tolak { return jawaban(400, ["error": tolak]) }
                 status["video1"] = f["status"] == "LIVE_NOW" ? "UNPUBLISHED" : "?"
-                return (200, ["id": "video1", "secure_stream_url": "rtmps://live-api-s.facebook.com:443/rtmp/FB-1-0-Ab?s_bl=1&s_sw=0"])
+                return jawaban(200, ["id": "video1", "secure_stream_url": "rtmps://live-api-s.facebook.com:443/rtmp/FB-1-0-Ab?s_bl=1&s_sw=0"])
             }
-            guard let s = status[jalur] else { return (404, Kamus()) }
-            if p.cara == "GET" { return (200, ["id": jalur, "status": s]) }
+            guard let s = status[jalur] else { return jawaban(404) }
+            if p.cara == "GET" { return jawaban(200, ["id": jalur, "status": s]) }
             status[jalur] = p.cara == "DELETE" ? nil : f["end_live_video"] == "true" ? "VOD" : "?"
-            return (200, ["success": true])
+            return jawaban(200, ["success": true])
         }
         let p = try await masuk(LayananFacebook(idAplikasi: "111", tokenKlien: "klien", api: server.alamat + "/fb"))
         XCTAssertEqual(gudang.tujuan[0].akun?.nama, "Adit Nugraha")
@@ -278,19 +280,19 @@ final class LoginTest: XCTestCase {
             func token() -> Kamus { ["access_token": "kick-\(nomor)", "refresh_token": "kick-segar-\(nomor)"] }
             switch p.jalur {
             case "/oauth/token":
-                guard f["client_id"] == "klien", f["client_secret"] == "rahasia" else { return (401, Kamus()) }
+                guard f["client_id"] == "klien", f["client_secret"] == "rahasia" else { return jawaban(401) }
                 if f["grant_type"] == "refresh_token" {
-                    guard f["refresh_token"] == "kick-segar-\(nomor)" else { return (400, Kamus()) }
+                    guard f["refresh_token"] == "kick-segar-\(nomor)" else { return jawaban(400) }
                     nomor += 1
-                    return (200, token())
+                    return jawaban(200, token())
                 }
                 guard f["code"] == "kode-sah", Pengaman.sidik(f["code_verifier"] ?? "") == tantangan,
-                      f["redirect_uri"] == "http://localhost:18091/kick" else { return (400, Kamus()) }
-                return (200, token())
-            case "/oauth/revoke": return (200, Kamus())
+                      f["redirect_uri"] == "http://localhost:18091/kick" else { return jawaban(400) }
+                return jawaban(200, token())
+            case "/oauth/revoke": return jawaban(200)
             default:
-                guard p.token == "kick-\(nomor)" else { return (401, Kamus()) }
-                return (200, ["data": [["broadcaster_user_id": 5, "slug": "adit",
+                guard p.token == "kick-\(nomor)" else { return jawaban(401) }
+                return jawaban(200, ["data": [["broadcaster_user_id": 5, "slug": "adit",
                                         "stream": ["url": "rtmps://fa723.global-contribute.live-video.net", "key": "sk_kick"]] as Kamus]])
             }
         }

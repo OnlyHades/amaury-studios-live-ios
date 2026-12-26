@@ -73,8 +73,8 @@ final class FotoTest: XCTestCase {
         let s = ServerWeb()
         s.jawab = { p in
             p.jalur == "/device"
-                ? (200, ["device_code": "d", "user_code": "ABCDEFGH", "interval": 1, "expires_in": 60, "verification_uri": "http://localhost:1/"] as Kamus)
-                : (400, ["message": "authorization_pending"])
+                ? jawaban(200, ["device_code": "d", "user_code": "ABCDEFGH", "interval": 1, "expires_in": 60, "verification_uri": "http://localhost:1/"])
+                : jawaban(400, ["message": "authorization_pending"])
         }
         studio.pasangLayananUji([LayananTwitch(idKlien: "uji", pintu: s.alamat, api: s.alamat)])
         lembar("21-kode-login", .masuk(.twitch, nil))
