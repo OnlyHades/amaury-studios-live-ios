@@ -62,9 +62,10 @@ struct Salinan: Equatable {
     init(_ teks: String) {
         let kata = teks.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }
         server = kata.first { $0.lowercased().hasPrefix("rtmp://") || $0.lowercased().hasPrefix("rtmps://") }
-        // Sisanya mungkin label seperti "Stream key:" atau kalimat biasa. Stream key panjang dan tidak hanya berisi huruf.
-        for k in kata where !k.contains("://") && !k.hasSuffix(":") && k.count >= 8 && !k.allSatisfy(\.isLetter) {
-            if k.count > kunci?.count ?? 0 { kunci = k }
+        // Sisanya mungkin label seperti "Stream key:" atau kalimat biasa. Stream key panjang, dan berisi angka atau beberapa bagian.
+        for k in kata where !k.contains("://") && !k.hasSuffix(":") && k.count >= 8 {
+            let miripKunci = k.contains(where: \.isNumber) || k.filter { $0 == "-" || $0 == "_" }.count >= 2
+            if miripKunci && k.count > kunci?.count ?? 0 { kunci = k }
         }
     }
 }

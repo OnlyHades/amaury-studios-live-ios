@@ -91,7 +91,8 @@ final class LayananTwitch: Layanan {
                     await kabar.catatan(e.pesan)
                 }
             }
-            try await g.waitForAll()
+            // Bukan waitForAll: itu baru selesai setelah semuanya berhenti, jadi sambungan yang putus tidak pernah diulang.
+            while try await g.next() != nil {}
         }
     }
 

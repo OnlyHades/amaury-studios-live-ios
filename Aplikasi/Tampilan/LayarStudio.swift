@@ -120,7 +120,11 @@ private struct BarisStatus: View {
                 HStack(spacing: 8) {
                     Circle().fill(!studio.tayang ? Warna.redup : tersambung ? Warna.merah : Warna.kuning).frame(width: 10, height: 10)
                     TimelineView(.periodic(from: studio.mulai, by: 1)) { t in
-                        Text(tulisan(tersambung, t.date)).font(.body.weight(.semibold)).monospacedDigit().foregroundColor(Warna.teks).lineLimit(1)
+                        let lengkap = tulisan(tersambung, t.date)
+                        // Waktunya jangan sampai terpotong. Titik merah sudah menandakan siaran.
+                        Text(sempit && tersambung ? lamaWaktu(t.date.timeIntervalSince(studio.mulai)) : lengkap)
+                            .font(.body.weight(.semibold)).monospacedDigit().foregroundColor(Warna.teks).lineLimit(1)
+                            .accessibilityLabel(lengkap)
                     }
                 }
                 .accessibilityElement(children: .combine)
