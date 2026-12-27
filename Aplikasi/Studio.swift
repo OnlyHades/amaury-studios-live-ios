@@ -10,6 +10,7 @@ enum Lembar: Equatable {
     case masuk(JenisTujuan, Tujuan?)
     case akun(Tujuan)
     case status(String)
+    case komentar
     case mulai
     case hentikan
     case adegan(Adegan?)
@@ -18,6 +19,11 @@ enum Lembar: Equatable {
     case suara
     case setelan
     case tentang
+}
+
+struct HalamanBawah: Identifiable, Equatable {
+    let alamat: URL
+    var id: String { alamat.absoluteString }
 }
 
 /// Pengendali studio: menyatukan kamera, overlay, mesin siaran, dan data yang tersimpan.
@@ -45,6 +51,16 @@ final class Studio: ObservableObject {
     @Published private(set) var hematData = false
     @Published var pesan: String?
     @Published var tumpukan: [Lembar] = []
+    /// Penonton dan komentar dari tujuan yang memakai login.
+    @Published private(set) var ramai = Ramai()
+    @Published var komentarTampil: Bool { didSet { gudang.komentarTampil = komentarTampil } }
+    /// Halaman resmi platform yang terbuka di separuh bawah layar.
+    @Published var halamanBawah: HalamanBawah?
+
+    private let pemantau = Pemantau()
+    /// iOS hanya bisa menampilkan satu lembar, jadi yang berikutnya menunggu yang lama selesai menutup.
+    private var halamanBerikut: HalamanBawah?
+    private var lembarBerikut: Lembar?
 
     private(set) var mesin: MesinSiaran
     /// Gambar jadi untuk pratinjau. Dipanggil di antrean mesin.
@@ -74,11 +90,13 @@ final class Studio: ObservableObject {
         suara = gudang.suara
         tujuan = gudang.tujuan
         izin = Self.punyaIzin
+        komentarTampil = gudang.komentarTampil
         mesin = MesinSiaran(setelan: gudang.setelan, adegan: a[0])
         // Adegan bawaan dibuat baru setiap kali dibaca, jadi disimpan supaya nomornya tetap.
         gudang.adegan = a
         gudang.adeganAktif = adeganAktif
         kamera.masalah = { [weak self] in self?.pesan = $0 }
+        pemantau.berubah = { [weak self] in self?.ramai = $0 }
         pasangMesin()
         jaringan.pathUpdateHandler = { [weak self] p in
             let mahal = p.isExpensive
@@ -347,6 +365,7 @@ final class Studio: ObservableObject {
         target = setelan.bitrate * 1000
         status = daftar.map { StatusTujuan(id: $0.id, nama: $0.nama) }
         UIApplication.shared.isIdleTimerDisabled = true
+        pemantau.mulai()
         terapkan()
         mesin.mulaiSiaran(daftar)
         return nil
@@ -361,6 +380,7 @@ final class Studio: ObservableObject {
         guard siaran else { return }
         let yangTayang = status
         mesin.hentikanSiaran()
+        pemantau.berhenti()
         siaran = false
         status = []
         target = 0
@@ -372,6 +392,7 @@ final class Studio: ObservableObject {
 
     func putuskan(_ id: String) {
         mesin.putuskan(id)
+        pemantau.lepas(id)
         akun.akhiri(id, batal: false)
         perbaruiTujuan()
     }
@@ -407,9 +428,21 @@ final class Studio: ObservableObject {
         guard siaran else { return }
         let sebelum = Dictionary(status.map { ($0.id, $0.keadaan) }) { $1 }
         if status != semua { status = semua }
+        pantau(semua)
         for s in semua {
             if s.keadaan == .gagal, sebelum[s.id] != .gagal { pesan = "\(s.nama): \(s.pesan ?? "gagal")" }
             if s.keadaan == .tersiar, sebelum[s.id] == .menyambungUlang { pastikanMasihTayang(s.id) }
+        }
+    }
+
+    /// Penonton dan komentar hanya dibaca dari tujuan yang videonya sudah sampai.
+    private func pantau(_ semua: [StatusTujuan]) {
+        for s in semua {
+            switch s.keadaan {
+            case .tersiar: if let t = gudang.tujuan.first(where: { $0.id == s.id }) { pemantau.tersiar(t, akun) }
+            case .gagal, .dihentikan: if ramai.tujuan[s.id] != nil { pemantau.lepas(s.id) }
+            default: break
+            }
         }
     }
 
@@ -447,9 +480,11 @@ final class Studio: ObservableObject {
         guard k != layar else { return }
         let berubah = (k == nil) != (layar == nil)
         layar = k
+        if berubah { if k == nil { pemantau.berhenti() } else { pemantau.mulai() } }
         if let k {
             if status != k.status { status = k.status }
             if target != k.target { target = k.target }
+            pantau(k.status)
         }
         guard berubah else { return }
         if let k {
@@ -520,6 +555,7 @@ final class Studio: ObservableObject {
 
     func ditinggal() {
         didepan = false
+        pemantau.dilihat = false
         if rekam || !siaran {
             // Beri waktu untuk menutup berkas rekaman dengan rapi.
             tugasLatar = UIApplication.shared.beginBackgroundTask { [weak self] in self?.selesaiLatar() }
@@ -531,6 +567,7 @@ final class Studio: ObservableObject {
 
     func dibuka() {
         didepan = true
+        pemantau.dilihat = true
         izin = Self.punyaIzin
         mesin.keLatarBelakang(false)
         periksaLayar()
@@ -545,12 +582,38 @@ final class Studio: ObservableObject {
 
     // MARK: Lembar
 
-    func buka(_ l: Lembar) { tumpukan.append(l) }
+    func buka(_ l: Lembar) {
+        if halamanBawah == nil { return tumpukan.append(l) }
+        lembarBerikut = l
+        halamanBawah = nil
+    }
+
+    /// Membuka halaman resmi platform di separuh bawah layar, supaya pratinjau siaran tetap terlihat.
+    /// Memakai browser milik iOS, jadi aplikasi ini tidak pernah melihat password yang diketik di sana.
+    func bukaDiBawah(_ alamat: String) {
+        guard let h = URL(string: alamat).map(HalamanBawah.init) else { return }
+        if tumpukan.isEmpty { return halamanBawah = h }
+        halamanBerikut = h
+        tumpukan = []
+    }
+
+    /// Dipanggil setelah satu lembar benar-benar tertutup.
+    func lembarTertutup() {
+        if let h = halamanBerikut {
+            halamanBerikut = nil
+            halamanBawah = h
+        } else if let l = lembarBerikut {
+            lembarBerikut = nil
+            tumpukan = [l]
+        }
+    }
+
     func ganti(_ l: Lembar) { tumpukan = tumpukan.dropLast() + [l] }
     func tutup() { _ = tumpukan.popLast() }
 
     #if DEBUG
     /// Mengganti layanan login dengan yang tiruan. Tidak ada di aplikasi yang dibagikan.
     func pasangLayananUji(_ l: [Layanan]) { akun = PengelolaAkun(gudang: gudang, layanan: l) }
+    func pasangRamaiUji(_ r: Ramai) { ramai = r }
     #endif
 }

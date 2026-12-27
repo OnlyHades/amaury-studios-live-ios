@@ -125,6 +125,12 @@ final class Gudang {
         set { pref.set(newValue, forKey: "judul") }
     }
 
+    /// Komentar penonton tampil di atas pratinjau.
+    var komentarTampil: Bool {
+        get { pref.object(forKey: "komentarTampil") as? Bool ?? true }
+        set { pref.set(newValue, forKey: "komentarTampil") }
+    }
+
     // MARK: Titipan untuk siaran layar
 
     /// Tujuan yang alamatnya sudah siap, ditinggalkan aplikasi untuk siaran layar.

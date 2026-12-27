@@ -42,6 +42,14 @@ extension StatusTujuan {
 /// Menulis angka dengan koma, sesuai kebiasaan di Indonesia.
 func angka(_ v: Double, _ desimal: Int) -> String { String(format: "%.\(desimal)f", locale: Locale(identifier: "id_ID"), v) }
 
+/// 950, lalu 1,2 rb, lalu 3,4 jt.
+func angkaSingkat(_ n: Int) -> String {
+    if n < 1000 { return "\(n)" }
+    let juta = n >= 999_950
+    let t = angka(Double(n) / (juta ? 1_000_000 : 1000), 1)
+    return (t.hasSuffix(",0") ? String(t.dropLast(2)) : t) + (juta ? " jt" : " rb")
+}
+
 func lamaWaktu(_ detik: TimeInterval) -> String {
     let d = max(0, Int(detik))
     return d >= 3600 ? String(format: "%d:%02d:%02d", d / 3600, d / 60 % 60, d % 60) : String(format: "%02d:%02d", d / 60, d % 60)

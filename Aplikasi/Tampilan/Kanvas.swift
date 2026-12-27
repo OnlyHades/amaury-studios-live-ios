@@ -71,6 +71,10 @@ struct Kanvas: View {
                         .padding(16)
                 }
                 Sentuh(lapisan: studio.adegan?.lapisan ?? [], bertutup: penutup != nil, studio: studio)
+                if studio.tayang, studio.komentarTampil, !studio.ramai.komentar.isEmpty {
+                    KomentarMelayang(semua: studio.ramai.komentar, tinggi: l / r / 2)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                }
             }
             .frame(width: l, height: l / r)
             .clipped()

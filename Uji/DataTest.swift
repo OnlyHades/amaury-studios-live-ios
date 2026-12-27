@@ -33,6 +33,18 @@ final class DataTest: XCTestCase {
         XCTAssertEqual(kesalahanOverlay(.web, " "), "Tempel dulu alamat overlay-nya.")
     }
 
+    func testYangDisalinDikenaliSendiri() {
+        func urai(_ s: String) -> [String?] { [Salinan(s).server, Salinan(s).kunci] }
+        XCTAssertEqual(urai("re_12345_abcdef"), [nil, "re_12345_abcdef"])
+        XCTAssertEqual(urai(" RTMPS://push.contoh.com/game "), ["RTMPS://push.contoh.com/game", nil])
+        XCTAssertEqual(urai("Server URL: rtmp://push.contoh.com/live\nStream key: stream-1?expire=9&sign=ab=="), ["rtmp://push.contoh.com/live", "stream-1?expire=9&sign=ab=="])
+        XCTAssertEqual(urai("halo semuanya, selamat datang"), [nil, nil])
+        XCTAssertEqual(urai("https://app.restream.io/home"), [nil, nil])
+        XCTAssertEqual(urai(""), [nil, nil])
+        XCTAssertNil(tujuan(JenisTujuan.restream.serverBawaan, "re_1").kesalahan)
+        XCTAssertEqual(AlamatRtmp(server: JenisTujuan.restream.serverBawaan, kunci: "k")?.port, 1937)
+    }
+
     func testDataTersimpanTerkunci() {
         let p = UserDefaults(suiteName: "uji")!
         let g = gudangUji(BrankasHp())
@@ -88,6 +100,8 @@ final class DataTest: XCTestCase {
 
     func testAngkaDanWaktu() {
         XCTAssertEqual(angka(7.884, 1), "7,9")
+        XCTAssertEqual([0, 950, 1000, 1240, 15_000, 999_900, 1_000_000, 3_420_000].map(angkaSingkat),
+                       ["0", "950", "1 rb", "1,2 rb", "15 rb", "999,9 rb", "1 jt", "3,4 jt"])
         XCTAssertEqual(lamaWaktu(754), "12:34")
         XCTAssertEqual(lamaWaktu(3725), "1:02:05")
     }

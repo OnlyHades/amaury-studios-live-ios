@@ -11,10 +11,18 @@ struct LayarStudio: View {
         .padding(12)
         .background(Warna.tinta.ignoresSafeArea())
         .overlay(alignment: .bottom) { PesanSingkat().padding(.bottom, 84) }
-        .sheet(isPresented: Binding(get: { !studio.tumpukan.isEmpty }, set: { if !$0 { studio.tumpukan = [] } })) {
+        .sheet(isPresented: Binding(get: { !studio.tumpukan.isEmpty }, set: { if !$0 { studio.tumpukan = [] } }), onDismiss: { studio.lembarTertutup() }) {
             IsiLembar()
                 .environmentObject(studio)
                 .preferredColorScheme(.dark)
+        }
+        .background {
+            Color.clear.sheet(item: $studio.halamanBawah, onDismiss: { studio.lembarTertutup() }) { h in
+                Peramban(alamat: h.alamat)
+                    .ignoresSafeArea()
+                    .presentationDetents([.medium, .large])
+                    .modifier(StudioTetapBisaDisentuh())
+            }
         }
     }
 
@@ -24,7 +32,7 @@ struct LayarStudio: View {
             BarisTujuan()
             HStack(spacing: 12) {
                 Kanvas()
-                VStack(spacing: 8) { ForEach(0..<5, id: \.self) { alat($0) } }.frame(width: 80)
+                VStack(spacing: 8) { ForEach(0..<6, id: \.self) { alat($0) } }.frame(width: 80)
             }
             BarisAdegan()
             TombolSiaran()
@@ -41,8 +49,8 @@ struct LayarStudio: View {
                 BarisStatus()
                 BarisTujuan()
                 HStack(spacing: 8) {
-                    VStack(spacing: 8) { ForEach([0, 2], id: \.self) { alat($0) } }
-                    VStack(spacing: 8) { ForEach([1, 3, 4], id: \.self) { alat($0) } }
+                    VStack(spacing: 8) { ForEach([0, 1, 3], id: \.self) { alat($0) } }
+                    VStack(spacing: 8) { ForEach([2, 4, 5], id: \.self) { alat($0) } }
                 }
                 TombolSiaran()
             }
@@ -52,17 +60,25 @@ struct LayarStudio: View {
 
     @ViewBuilder private func alat(_ n: Int) -> some View {
         switch n {
-        case 0: TombolAlat(ikon: "square.3.layers.3d", nama: "Lapisan") { studio.buka(.lapisan) }
-        case 1:
+        case 0: TombolAlat(ikon: "text.bubble", nama: "Komentar") { studio.buka(.komentar) }
+        case 1: TombolAlat(ikon: "square.3.layers.3d", nama: "Lapisan") { studio.buka(.lapisan) }
+        case 2:
             TombolAlat(ikon: studio.suara.mikBisu ? "mic.slash" : "mic", nama: studio.suara.mikBisu ? "Mik mati" : "Suara", menyala: studio.suara.mikBisu) {
                 studio.buka(.suara)
             }
-        case 2:
+        case 3:
             TombolAlat(ikon: "arrow.triangle.2.circlepath", nama: "Balik kamera") { studio.balikKamera() }
                 .opacity(studio.adegan?.sumber.kamera == true ? 1 : 0.4)
-        case 3: TombolAlat(ikon: "record.circle", nama: studio.rekam ? "Stop rekam" : "Rekam", menyala: studio.rekam) { studio.tekanRekam() }
+        case 4: TombolAlat(ikon: "record.circle", nama: studio.rekam ? "Stop rekam" : "Rekam", menyala: studio.rekam) { studio.tekanRekam() }
         default: TombolAlat(ikon: "slider.horizontal.3", nama: "Setelan") { studio.buka(.setelan) }
         }
+    }
+}
+
+/// Selama halaman platform menutupi separuh bawah layar, studio di atasnya tetap bisa dipakai.
+private struct StudioTetapBisaDisentuh: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 16.4, *) { content.presentationBackgroundInteraction(.enabled(upThrough: .medium)) } else { content }
     }
 }
 
@@ -93,26 +109,60 @@ private struct BarisStatus: View {
     var body: some View {
         let s = studio.setelan
         let tersambung = studio.status.contains { $0.keadaan == .tersiar }
+        let penonton = studio.tayang ? studio.ramai.total : nil
+        let lambat = studio.tayang && studio.target > 0 && studio.target < s.bitrate * 1000
+        // Di layar mendatar tempatnya sempit. Peringatan internet lambat tetap ditampilkan, di baris sendiri.
+        let sempit = penonton != nil && s.bentuk == .mendatar
+        let kualitas = Text(lambat ? "Internet lambat, kualitas diturunkan" : "\(s.kualitas.sisiPendek)p \(s.fps) fps")
+            .font(.footnote).foregroundColor(Warna.redup)
         VStack(spacing: 8) {
             HStack(spacing: 8) {
-                Circle().fill(!studio.tayang ? Warna.redup : tersambung ? Warna.merah : Warna.kuning).frame(width: 10, height: 10)
-                TimelineView(.periodic(from: studio.mulai, by: 1)) { t in
-                    Text(tulisan(tersambung, t.date)).font(.body.weight(.semibold)).monospacedDigit().foregroundColor(Warna.teks)
+                HStack(spacing: 8) {
+                    Circle().fill(!studio.tayang ? Warna.redup : tersambung ? Warna.merah : Warna.kuning).frame(width: 10, height: 10)
+                    TimelineView(.periodic(from: studio.mulai, by: 1)) { t in
+                        Text(tulisan(tersambung, t.date)).font(.body.weight(.semibold)).monospacedDigit().foregroundColor(Warna.teks).lineLimit(1)
+                    }
                 }
+                .accessibilityElement(children: .combine)
+                if let penonton { TombolPenonton(jumlah: penonton) }
                 Spacer(minLength: 4)
-                Text(studio.tayang && studio.target > 0 && studio.target < s.bitrate * 1000
-                     ? "Internet lambat, kualitas diturunkan" : "\(s.kualitas.sisiPendek)p \(s.fps) fps")
-                    .font(.footnote).foregroundColor(Warna.redup).multilineTextAlignment(.trailing)
+                if !sempit { kualitas.multilineTextAlignment(.trailing) }
             }
+            if sempit, lambat { kualitas.frame(maxWidth: .infinity, alignment: .leading) }
             MeterSuara(puncak: studio.puncak).opacity(studio.siaran || studio.rekam ? 1 : 0)
         }
         .padding(.horizontal, 4)
-        .accessibilityElement(children: .combine)
     }
 
     private func tulisan(_ tersambung: Bool, _ sekarang: Date) -> String {
         if studio.tayang { return tersambung ? "Siaran " + lamaWaktu(sekarang.timeIntervalSince(studio.mulai)) : "Menyambung" }
         return studio.rekam ? "Merekam" : "Siap"
+    }
+}
+
+/// Jumlah penonton dari semua tujuan. Ditekan untuk melihat rinciannya.
+private struct TombolPenonton: View {
+    @EnvironmentObject private var studio: Studio
+    let jumlah: Int
+
+    var body: some View {
+        Button { studio.buka(.komentar) } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "eye.fill").font(.caption)
+                Text(angkaSingkat(jumlah)).font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1)
+            }
+            .foregroundColor(Warna.teks)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(Warna.panelTerang, in: Capsule())
+            // Bidang sentuhnya lebih besar daripada gambarnya, supaya mudah ditekan.
+            .padding(8)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(-8)
+        .fixedSize()
+        .accessibilityLabel("\(jumlah) penonton. Ketuk untuk melihat komentar.")
     }
 }
 
@@ -251,6 +301,7 @@ private struct IsiLembar: View {
             case .masuk(let j, let t): LembarMasuk(jenis: j, lama: t)
             case .akun(let t): LembarAkun(t: t)
             case .status(let id): LembarStatus(id: id)
+            case .komentar: LembarKomentar()
             case .mulai: LembarMulai(studio: studio)
             case .hentikan: LembarHentikan()
             case .adegan(let a): LembarAdegan(lama: a)

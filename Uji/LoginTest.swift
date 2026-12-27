@@ -68,7 +68,7 @@ final class LoginTest: XCTestCase {
             let f = p.formulir
             switch p.jalur {
             case "/oauth2/device":
-                guard f["client_id"] == "klien", f["scopes"] == "channel:read:stream_key" else { return jawaban(400) }
+                guard f["client_id"] == "klien", f["scopes"] == "channel:read:stream_key user:read:chat" else { return jawaban(400) }
                 return jawaban(200, ["device_code": "perangkat", "user_code": "ABCDEFGH", "interval": 1, "expires_in": 20,
                               "verification_uri": "https://www.twitch.tv/activate?public=true&device-code=ABCDEFGH"] as Kamus)
             case "/oauth2/token" where f["grant_type"] == "refresh_token":

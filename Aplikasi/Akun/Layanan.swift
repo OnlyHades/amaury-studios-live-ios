@@ -3,14 +3,20 @@ import Foundation
 
 /// Kegagalan yang kalimatnya boleh langsung dibaca pengguna.
 struct GagalAkun: LocalizedError, Equatable {
-    enum Jenis { case biasa, jaringan, perluMasukLagi }
+    enum Jenis { case biasa, jaringan, tidakAman, perluMasukLagi }
     var pesan: String
     var jenis = Jenis.biasa
+    /// Alasan dari daftar resmi platform, kalau ada.
+    var sebab = ""
 
-    init(_ pesan: String, _ jenis: Jenis = .biasa) {
+    init(_ pesan: String, _ jenis: Jenis = .biasa, sebab: String = "") {
         self.pesan = pesan
         self.jenis = jenis
+        self.sebab = sebab
     }
+
+    /// true jika masalahnya di jaringan atau server, jadi mungkin selesai sendiri.
+    var bolehDiulang: Bool { jenis == .jaringan || jenis == .tidakAman }
 
     var errorDescription: String? { pesan }
 
@@ -59,6 +65,14 @@ class Layanan {
 
     /// Mencabut izin aplikasi ini dari akun pengguna.
     func keluar(_ akun: Akun) async throws {}
+
+    /// Melaporkan penonton dan komentar sampai dibatalkan. Selesai sendiri jika platform ini tidak menyediakannya.
+    func pantau(_ t: Tujuan, token: @escaping PemakaiToken, kabar: PendengarPenonton) async throws {}
+
+    /// Lamanya satu detik. Uji otomatis mempercepatnya.
+    var detik = 1.0
+
+    func jeda(_ lama: Double) async throws { try await Task.sleep(nanoseconds: UInt64(max(lama * detik, 0.001) * 1_000_000_000)) }
 
     /// Hasilnya akun dengan token baru, atau nil jika pengguna harus login ulang.
     func segarkan(_ akun: Akun) async throws -> Akun? { nil }
@@ -170,7 +184,7 @@ final class Jaringan: NSObject, URLSessionTaskDelegate {
             case .cancelled: throw CancellationError()
             case .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate,
                  .serverCertificateHasUnknownRoot, .serverCertificateNotYetValid:
-                throw GagalAkun("\(label) tidak bisa dibuka dengan aman lewat jaringan ini. Mungkin diblokir penyedia internet. Coba jaringan lain.")
+                throw GagalAkun("\(label) tidak bisa dibuka dengan aman lewat jaringan ini. Mungkin diblokir penyedia internet. Coba jaringan lain.", .tidakAman)
             default: throw GagalAkun("\(label) tidak bisa dihubungi. Periksa internet lalu coba lagi.", .jaringan)
             }
         }

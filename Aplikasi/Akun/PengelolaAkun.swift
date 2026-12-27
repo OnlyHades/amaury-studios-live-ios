@@ -64,6 +64,33 @@ final class PengelolaAkun {
         return try await kerja.value
     }
 
+    /// Untuk pekerjaan yang berjalan selama siaran. Token dibaca ulang setiap kali, karena bisa saja
+    /// sudah diperbarui oleh pekerjaan lain, dan token penyegar yang lama hanya berlaku sekali.
+    func pemakaiToken(_ id: String) -> PemakaiToken {
+        { panggil in try await self.kirim(id, panggil) }
+    }
+
+    private func kirim(_ id: String, _ panggil: @escaping (String) async throws -> Jawaban) async throws -> Jawaban {
+        let dilepas = GagalAkun("Tujuan ini sudah dilepas.")
+        guard let dipakai = cari(id)?.akun else { throw dilepas }
+        let pertama = try await panggil(dipakai.akses)
+        if pertama.kode != 401 { return pertama }
+        let sebelum = antre[id]
+        let kerja = Task { () async throws -> Jawaban in
+            await sebelum?.value
+            guard let t = cari(id), let kini = t.akun, let l = untuk(t.jenis) else { throw dilepas }
+            if kini.akses != dipakai.akses { return try await panggil(kini.akses) }
+            do {
+                return try await l.denganToken(kini, simpan(id), panggil)
+            } catch let e as GagalAkun where e.jenis == .perluMasukLagi {
+                gudang.ubahTujuan(id) { $0.akun?.habis = true }
+                throw e
+            }
+        }
+        antre[id] = Task { _ = try? await kerja.value }
+        return try await kerja.value
+    }
+
     /// Menutup siaran di platformnya. Berjalan sendiri walaupun lembarnya sudah ditutup.
     @discardableResult
     func akhiri(_ id: String, batal: Bool) -> Task<Void, Never>? {

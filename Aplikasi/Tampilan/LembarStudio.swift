@@ -371,9 +371,9 @@ struct LembarTentang: View {
                 .accessibilityLabel("Banner Amaury Studio's")
             Keterangan("Amaury Studio's Live \(versi)", penting: true)
             Keterangan("Studio siaran langsung untuk iPhone. Cara kerjanya terinspirasi dari OBS Studio: adegan, lapisan, dan pengatur suara. Aplikasi ini tidak memakai kode OBS Studio.")
-            Keterangan("Aplikasi ini dibuat terpisah dan tidak berafiliasi dengan OBS, StreamElements, TikTok, YouTube, Facebook, Twitch, atau Kick. Nama-nama itu milik pemiliknya masing-masing.")
+            Keterangan("Aplikasi ini dibuat terpisah dan tidak berafiliasi dengan OBS, StreamElements, TikTok, Restream, YouTube, Facebook, Twitch, atau Kick. Nama-nama itu milik pemiliknya masing-masing.")
             Subjudul("Data Anda")
-            Keterangan("Stream key, izin login, dan alamat overlay disimpan terkunci di HP ini. Password Anda tidak pernah masuk ke aplikasi ini, karena login dilakukan di halaman resmi tiap platform. Aplikasi hanya mengirim siaran ke tujuan yang Anda pilih dan membuka overlay yang Anda pasang.")
+            Keterangan("Stream key, izin login, dan alamat overlay disimpan terkunci di HP ini. Password Anda tidak pernah masuk ke aplikasi ini, karena login dilakukan di halaman resmi tiap platform. Aplikasi hanya mengirim siaran ke tujuan yang Anda pilih dan membuka overlay yang Anda pasang. Komentar penonton hanya ditampilkan, tidak disimpan.")
         }
     }
 }

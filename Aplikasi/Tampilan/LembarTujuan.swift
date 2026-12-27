@@ -23,9 +23,11 @@ struct LembarTujuan: View {
                 }
             }
             Subjudul(studio.tujuan.isEmpty ? "Pilih platform" : "Tambah tujuan")
-            ForEach(JenisTujuan.allCases) { j in
+            // Restream ditawarkan di dalam TikTok, karena gunanya memang untuk itu.
+            ForEach(JenisTujuan.allCases.filter { $0 != .restream }) { j in
                 let tekan = { studio.buka(.ubahTujuan(nil, j, pakaiKunci: false)) }
-                Baris(judul: j.label, keterangan: studio.akun.untuk(j)?.terdaftar == true ? "Masuk dengan akun, atau pakai stream key" : "Pakai stream key", tekan: tekan) {
+                Baris(judul: j.label, keterangan: j == .tiktok ? "Login lewat Restream, atau pakai stream key"
+                      : studio.akun.untuk(j)?.terdaftar == true ? "Masuk dengan akun, atau pakai stream key" : "Pakai stream key", tekan: tekan) {
                     TombolIkon(ikon: "plus", nama: "Tambah \(j.label)", tekan: tekan)
                 }
             }
@@ -49,7 +51,7 @@ struct LembarUbahTujuan: View {
         self.lama = lama
         self.jenis = jenis
         self.pakaiKunci = pakaiKunci
-        _nama = State(initialValue: lama?.nama ?? jenis.label)
+        _nama = State(initialValue: lama?.nama ?? (jenis == .restream ? JenisTujuan.tiktok : jenis).label)
         _server = State(initialValue: lama?.server ?? jenis.serverBawaan)
         _kunci = State(initialValue: lama?.kunci ?? "")
     }
@@ -58,7 +60,9 @@ struct LembarUbahTujuan: View {
 
     var body: some View {
         BingkaiLembar(lama?.nama ?? "Tambah \(jenis.label)") {
-            if let layanan, layanan.terdaftar {
+            if jenis == .tiktok, lama == nil, !pakaiKunci {
+                pilihanTiktok
+            } else if let layanan, layanan.terdaftar {
                 Keterangan("Masuk cukup sekali. Setiap mulai siaran, alamat dan stream key diambil sendiri.")
                 Tombol("Masuk dengan \(jenis.label)") { studio.ganti(.masuk(jenis, lama)) }
                 if lama == nil {
@@ -76,8 +80,23 @@ struct LembarUbahTujuan: View {
         }
     }
 
+    /// TikTok tidak punya login siaran untuk aplikasi umum, jadi jalannya hanya dua ini.
+    @ViewBuilder private var pilihanTiktok: some View {
+        Keterangan("TikTok hanya membuka login siaran untuk beberapa layanan yang diberi izin khusus. Restream salah satunya, dan bisa dipakai dari aplikasi ini.")
+        Tombol("Login lewat Restream") { studio.buka(.ubahTujuan(nil, .restream, pakaiKunci: false)) }
+        Keterangan("Tanpa stream key TikTok. Disiapkan sekali, lalu langsung siaran. Restream punya paket gratis, tetapi syaratnya bisa berubah.")
+        Tombol("Pakai stream key TikTok", .biasa) { studio.buka(.ubahTujuan(nil, .tiktok, pakaiKunci: true)) }
+        Keterangan("Stream key biasanya harus disalin ulang setiap kali siaran.")
+    }
+
     @ViewBuilder private var isian: some View {
         Keterangan(jenis.petunjuk)
+        if jenis == .restream {
+            Keterangan("1. Buka Restream, lalu buat akun atau masuk.\n2. Tekan Add channel, pilih TikTok, dan login di sana.\n"
+                       + "3. Buat New Stream, pilih Encoder, dan salin stream key.\n4. Kembali ke sini dan tekan Tempel.")
+            Tombol("Buka Restream", .biasa) { if let u = URL(string: "https://app.restream.io") { bukaAlamat(u) } }
+            Keterangan("Key ini milik Restream dan tidak berubah, jadi cukup diisi sekali. TikTok tetap harus menyetujui akun Anda dulu. Judul siaran diatur di Restream.")
+        }
         if jenis == .tiktok {
             Keterangan("Kalau halaman itu tidak menampilkan stream key, akun Anda belum diberi akses oleh TikTok. Aplikasi ini tidak bisa membukanya.")
             Tombol("Buka halaman TikTok", .biasa) {
@@ -87,6 +106,7 @@ struct LembarUbahTujuan: View {
         Isian(label: "Nama", nilai: $nama)
         Isian(label: "Alamat server", nilai: $server, bantuan: "Contoh: rtmps://alamat-server/live", salah: salahServer, alamat: true)
         Isian(label: "Stream key", nilai: $kunci, bantuan: "Rahasia, seperti kata sandi. Disimpan terkunci di HP ini.", salah: salahKunci, rahasia: true)
+        Tombol("Tempel", .biasa) { tempel(UIPasteboard.general.string ?? "") }
         Tombol("Simpan", tekan: simpan)
         if let lama {
             Tombol("Hapus tujuan", .hapus) {
@@ -94,6 +114,14 @@ struct LembarUbahTujuan: View {
                 studio.tutup()
             }
         }
+    }
+
+    private func tempel(_ teks: String) {
+        let s = Salinan(teks)
+        if let x = s.server { server = x }
+        if let x = s.kunci { kunci = x }
+        salahServer = nil
+        salahKunci = s.server == nil && s.kunci == nil ? "Belum ada alamat server atau stream key yang disalin." : nil
     }
 
     private func simpan() {
@@ -112,6 +140,8 @@ struct LembarUbahTujuan: View {
             return
         }
         studio.tambahAtauUbah(t)
+        // Lembar pilihan TikTok tidak perlu muncul lagi setelah tujuannya tersimpan.
+        if lama == nil { studio.tumpukan.removeAll { $0 == .ubahTujuan(nil, .tiktok, pakaiKunci: false) } }
         // Key diperbaiki di tengah siaran: langsung dicoba, tujuan lain tidak terganggu.
         if studio.siaran, studio.status.contains(where: { $0.id == t.id && $0.keadaan != .tersiar }) { studio.sambungkanUlang(t.id) }
         studio.tutup()
@@ -281,7 +311,7 @@ final class PengendaliMasuk: NSObject, ObservableObject, LayarLogin, ASWebAuthen
 }
 
 /// Browser di dalam aplikasi, supaya proses login tidak terputus karena berpindah aplikasi.
-private struct Peramban: UIViewControllerRepresentable {
+struct Peramban: UIViewControllerRepresentable {
     let alamat: URL
 
     func makeUIViewController(context: Context) -> SFSafariViewController { SFSafariViewController(url: alamat) }

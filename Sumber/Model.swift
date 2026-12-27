@@ -3,13 +3,14 @@ import Foundation
 
 /// Tempat siaran dikirim. Server kosong berarti pengguna harus menyalinnya dari platform itu.
 enum JenisTujuan: String, Codable, CaseIterable, Identifiable {
-    case tiktok, youtube, facebook, twitch, kick, lainnya
+    case tiktok, restream, youtube, facebook, twitch, kick, lainnya
 
     var id: String { rawValue }
 
     var label: String {
         switch self {
         case .tiktok: return "TikTok"
+        case .restream: return "TikTok lewat Restream"
         case .youtube: return "YouTube"
         case .facebook: return "Facebook"
         case .twitch: return "Twitch"
@@ -20,6 +21,7 @@ enum JenisTujuan: String, Codable, CaseIterable, Identifiable {
 
     var serverBawaan: String {
         switch self {
+        case .restream: return "rtmps://live.restream.io:1937/live"
         case .youtube: return "rtmps://a.rtmps.youtube.com/live2"
         case .facebook: return "rtmps://live-api-s.facebook.com:443/rtmp"
         case .twitch: return "rtmp://live.twitch.tv/app"
@@ -32,6 +34,8 @@ enum JenisTujuan: String, Codable, CaseIterable, Identifiable {
         case .tiktok:
             return "Alamat server dan stream key ada di livecenter.tiktok.com/producer, dibuka lewat browser. "
                 + "TikTok hanya memberikannya ke sebagian akun, dan key biasanya baru untuk setiap siaran."
+        case .restream:
+            return "Restream punya izin resmi dari TikTok. Anda login TikTok di sana sekali saja, lalu setiap siaran dari aplikasi ini diteruskan ke TikTok."
         case .youtube: return "Buka studio.youtube.com, pilih Buat lalu Mulai live, dan salin stream key."
         case .facebook: return "Buka facebook.com/live/producer, pilih Software streaming, dan salin stream key."
         case .twitch: return "Buka dashboard.twitch.tv, pilih Settings lalu Stream, dan salin Primary Stream key."
